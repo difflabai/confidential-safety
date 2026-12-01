@@ -14,6 +14,7 @@ use k256::ecdsa::{
     signature::{Signer, Verifier},
     Signature,
 };
+use k256::elliptic_curve::Generate;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -36,9 +37,8 @@ impl SigningKey {
     /// derived from a TEE-sealed secret so it survives restarts but cannot be
     /// extracted.
     pub fn generate() -> Self {
-        let mut rng = k256::elliptic_curve::rand_core::OsRng;
         Self {
-            inner: ecdsa::SigningKey::random(&mut rng),
+            inner: ecdsa::SigningKey::generate(),
         }
     }
 
@@ -102,7 +102,7 @@ impl VerifyingKey {
 
     /// Serialize the public key in SEC1 compressed form (33 bytes).
     pub fn to_sec1_bytes(&self) -> Vec<u8> {
-        self.inner.to_encoded_point(true).as_bytes().to_vec()
+        self.inner.to_sec1_point(true).as_bytes().to_vec()
     }
 }
 
@@ -203,7 +203,7 @@ pub fn hex_decode(hex: &str) -> Result<Vec<u8>, String> {
 ///
 /// `address = SHA-256(SEC1_compressed_pubkey)[12..32]`
 fn compute_address(vk: &ecdsa::VerifyingKey) -> [u8; 20] {
-    let compressed = vk.to_encoded_point(true);
+    let compressed = vk.to_sec1_point(true);
     let hash = Sha256::digest(compressed.as_bytes());
     let mut address = [0u8; 20];
     address.copy_from_slice(&hash[12..32]);
