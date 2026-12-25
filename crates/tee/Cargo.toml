@@ -17,7 +17,8 @@ async-trait = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 reqwest = { workspace = true }
-webpki-root-certs = { workspace = true }
+rustls = { workspace = true }
+webpki-roots = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
