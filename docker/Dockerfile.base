@@ -14,7 +14,7 @@ RUN cargo build --release --workspace
 
 # ---
 
-FROM ubuntu:24.04 AS tee-base
+FROM ubuntu:26.04 AS tee-base
 
 # TEE runtime dependencies (Intel TDX)
 # In production, these would include:
