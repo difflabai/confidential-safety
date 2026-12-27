@@ -17,9 +17,10 @@ RUN cargo build --release --workspace
 FROM ubuntu:26.04 AS tee-base
 
 # TEE runtime dependencies (Intel TDX)
-# In production, these would include:
-#   libsgx-dcap-ql libsgx-dcap-default-qpl tdx-attest
-# For now, install only base dependencies.
+# Intel's Ubuntu 26.04 amd64 repository lists libsgx-dcap-ql,
+# libsgx-dcap-default-qpl and libtdx-attest. The mock runtime below
+# installs only the base dependencies.
+# https://download.01.org/intel-sgx/sgx_repo/ubuntu/dists/resolute/main/binary-amd64/Packages
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         ca-certificates \
