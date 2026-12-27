@@ -10,7 +10,12 @@ COPY crates/ crates/
 COPY policy.toml .
 
 # Build release binaries
-RUN cargo build --release --workspace
+RUN cargo build --locked --release --workspace
+
+# Compile test dependencies before isolating the suite from external services.
+FROM builder AS test
+RUN cargo test --locked --release --workspace --no-run
+RUN --network=none cargo test --frozen --release --workspace
 
 # ---
 
@@ -23,6 +28,7 @@ FROM ubuntu:24.04 AS tee-base
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         ca-certificates \
+        curl \
         libssl3 && \
     rm -rf /var/lib/apt/lists/*
 
@@ -38,7 +44,7 @@ RUN mkdir -p /etc/confidential-safety/patterns
 EXPOSE 8443
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8443/v1/health || exit 1
+    CMD curl -fsS --noproxy '*' http://127.0.0.1:8443/v1/health || exit 1
 
 LABEL org.opencontainers.image.title="confidential-safety-base" \
       org.opencontainers.image.description="Base TEE runtime for confidential safety system"
