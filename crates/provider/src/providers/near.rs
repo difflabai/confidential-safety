@@ -24,7 +24,7 @@ impl NearAiProvider {
         let base_url = config.base_url().to_string();
         let timeout = Duration::from_millis(config.timeout_ms);
 
-        let http_client = reqwest::Client::builder()
+        let http_client = confidential_safety_tee::http::client_builder()
             .timeout(timeout)
             .build()
             .map_err(|e| ProviderError::ConfigError(format!("failed to build HTTP client: {e}")))?;

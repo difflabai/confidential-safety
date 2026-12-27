@@ -2,7 +2,7 @@
 # Provides TEE attestation, TLS termination, audit log, hardware RNG.
 # All subsequent layers build on this.
 
-FROM rust:1.100.1-bookworm@sha256:49b7b30d7c9511319995d1d5f6ad7a1859588064d6d8cb67dac487c548d71d86 AS builder
+FROM rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS builder
 
 WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
@@ -10,19 +10,26 @@ COPY crates/ crates/
 COPY policy.toml .
 
 # Build release binaries
-RUN cargo build --release --workspace
+RUN cargo build --locked --release --workspace
+
+# Compile test dependencies before isolating the suite from external services.
+FROM builder AS test
+RUN cargo test --locked --release --workspace --no-run
+RUN --network=none cargo test --frozen --release --workspace
 
 # ---
 
-FROM ubuntu:24.04 AS tee-base
+FROM ubuntu:26.04 AS tee-base
 
 # TEE runtime dependencies (Intel TDX)
-# In production, these would include:
-#   libsgx-dcap-ql libsgx-dcap-default-qpl tdx-attest
-# For now, install only base dependencies.
+# Intel's Ubuntu 26.04 amd64 repository lists libsgx-dcap-ql,
+# libsgx-dcap-default-qpl and libtdx-attest. The mock runtime below
+# installs only the base dependencies.
+# https://download.01.org/intel-sgx/sgx_repo/ubuntu/dists/resolute/main/binary-amd64/Packages
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         ca-certificates \
+        curl \
         libssl3 && \
     rm -rf /var/lib/apt/lists/*
 
@@ -38,7 +45,7 @@ RUN mkdir -p /etc/confidential-safety/patterns
 EXPOSE 8443
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8443/v1/health || exit 1
+    CMD curl -fsS --noproxy '*' http://127.0.0.1:8443/v1/health || exit 1
 
 LABEL org.opencontainers.image.title="confidential-safety-base" \
       org.opencontainers.image.description="Base TEE runtime for confidential safety system"

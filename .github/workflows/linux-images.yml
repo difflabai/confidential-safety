@@ -1,0 +1,56 @@
+name: Linux images
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test the locked workspace in the Rust builder
+        run: docker build --progress=plain --target test -f docker/Dockerfile.base .
+      - name: Build all three images locally
+        run: |
+          for image in base inference agent; do
+            docker build -f "docker/Dockerfile.$image" -t "confidential-safety-$image:latest" .
+          done
+      - name: Check startup, Docker health and the baked policy
+        shell: bash
+        run: |
+          expected=$(sha256sum policy.toml | cut -d' ' -f1)
+          check_image() (
+            echo "Checking $1"
+            id=$(docker run -d --network none --health-interval 1s "$@")
+            trap 'docker rm -fv "$id" >/dev/null' EXIT
+
+            for _ in {1..20}; do
+              status=$(docker inspect -f '{{.State.Health.Status}}' "$id")
+              case "$status" in
+                healthy|unhealthy) break ;;
+                *) sleep 1 ;;
+              esac
+            done
+            if [[ "$status" != healthy ]]; then
+              docker logs "$id"
+              docker inspect -f '{{json .State.Health}}' "$id"
+              exit 1
+            fi
+
+            docker exec "$id" cat /etc/confidential-safety/policy.toml | cmp - policy.toml
+            # This checks only the loaded policy hash from the mock endpoint.
+            docker exec "$id" curl -fsS http://127.0.0.1:8443/v1/attestation |
+              jq -e --arg hash "$expected" '.policy_hash == $hash'
+          )
+          check_image confidential-safety-base confidential-safety-server
+          check_image confidential-safety-inference
+          check_image confidential-safety-agent

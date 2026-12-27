@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 confidential-safety-core = { workspace = true }
+confidential-safety-tee = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 reqwest = { workspace = true }
