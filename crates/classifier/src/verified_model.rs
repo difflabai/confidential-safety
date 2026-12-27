@@ -90,7 +90,7 @@ impl VerifiedModelClassifier {
         expected_signing_address: Option<[u8; 20]>,
         timeout: Duration,
     ) -> Self {
-        let http_client = reqwest::Client::builder()
+        let http_client = confidential_safety_tee::http::client_builder()
             .timeout(timeout)
             .build()
             .expect("failed to build HTTP client");

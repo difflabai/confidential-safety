@@ -35,7 +35,7 @@ impl RedpillProvider {
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
 
-        let http_client = reqwest::Client::builder()
+        let http_client = confidential_safety_tee::http::client_builder()
             .timeout(timeout)
             .build()
             .map_err(|e| ProviderError::ConfigError(format!("failed to build HTTP client: {e}")))?;
